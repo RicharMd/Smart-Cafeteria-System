@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Intelligent Q&A System for Databases</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    #chatBox::-webkit-scrollbar { width: 8px; }
+    #chatBox::-webkit-scrollbar-thumb { 
+      background: rgba(99, 102, 241, 0.5); 
+      border-radius: 4px; 
+    }
+    #chatBox::-webkit-scrollbar-track {
+      background: rgba(243, 244, 246, 0.5);
+    }
+    .slider {
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .typing-indicator span {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9CA3AF;
+      margin: 0 2px;
+      animation: bounce 1.4s infinite ease-in-out both;
+    }
+    .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+    .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-6px); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col relative">
+  <!-- 背景图片层 -->
+  <div class="fixed inset-0 -z-10">
+    <img src="wallpaper.jpg" 
+         alt="background" 
+         class="w-full h-full object-cover" />
+    <div class="absolute inset-0 bg-indigo-900/20 backdrop-blur-sm"></div>
+  </div>
+
+  <div class="flex-1 w-full max-w-4xl mx-auto pt-8 pb-32 px-4 relative">
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-3xl font-bold text-gray-800">Intelligent Q&A for Databases</h1>
+        <p class="text-gray-600 mt-1">Querying a database is as easy as chatting!</p>
+      </div>
+      <div class="flex items-center gap-2 bg-white/80 px-3 py-2 rounded-lg shadow-sm backdrop-blur-sm">
+        <span class="text-sm text-gray-600">mode:</span>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="modelToggle" class="sr-only peer">
+          <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+          <span class="ml-2 text-sm font-medium text-gray-700">
+            <span id="modeText">SQL generation</span>
+          </span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 聊天框 -->
+    <div id="chatBox" class="space-y-4 overflow-y-auto h-[calc(100vh-220px)] pr-2">
+      <!-- 欢迎消息 -->
+      <div class="text-left">
+        <div class="inline-block max-w-[85%]">
+          <div class="bg-white/90 px-5 py-3 rounded-2xl rounded-tl-none shadow-sm border border-gray-100 backdrop-blur-sm">
+            <h3 class="font-semibold text-indigo-600 mb-1">welcome to use Intelligent Q&A System for Databases</h3>
+            <p class="text-gray-700">You can choose between two query modes：</p>
+            <ul class="list-disc pl-5 mt-2 text-gray-600 space-y-1">
+              <li><span class="font-medium">SQL generation mode</span> - Enter a natural language question to get the corresponding SQL query statement.</li>
+              <li><span class="font-medium">natural language mode</span> - Get a natural language answer to your question directly.</li>
+            </ul>
+            <p class="mt-3 text-gray-700">Try asking: "Suggest the top 5 dishes to feature this week, considering customer ratings and sales performance."</p>
+          </div>
+          <div class="text-xs text-gray-500 mt-1 ml-2">system information</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 输入框固定在底部 -->
+  <div class="fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-sm border-t border-gray-200 p-4 shadow-lg">
+    <div class="max-w-4xl mx-auto flex items-end gap-3">
+      <div class="flex-1 relative">
+        <textarea id="inputText" rows="1" placeholder="Enter your question, for example: The average salary of employees." 
+          class="w-full p-4 pr-12 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none transition-all duration-200 bg-white/90 shadow-sm"></textarea>
+        <button id="sendBtn" class="absolute right-3 bottom-3 w-8 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 flex items-center justify-center text-white transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const chatBox   = document.getElementById('chatBox');
+    const inputEl   = document.getElementById('inputText');
+    const toggleEl  = document.getElementById('modelToggle');
+    const sendBtn   = document.getElementById('sendBtn');
+    const modeText  = document.getElementById('modeText');
+
+    // 自动调整输入框高度
+    inputEl.addEventListener('input', () => {
+      inputEl.style.height = 'auto';
+      inputEl.style.height = (inputEl.scrollHeight) + 'px';
+    });
+
+    // 模式切换文本更新
+    toggleEl.addEventListener('change', () => {
+      modeText.textContent = toggleEl.checked ? 'natural language' : 'SQL language';
+    });
+
+    sendBtn.addEventListener('click', runProcess);
+    inputEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        runProcess();
+      }
+    });
+
+    async function runProcess () {
+      const question = inputEl.value.trim();
+      if (!question) return;
+
+      const mode = toggleEl.checked ? 'B' : 'A';
+
+      // 添加用户消息
+      const userMsg = document.createElement('div');
+      userMsg.className = 'text-right';
+      userMsg.innerHTML = `
+        <div class="inline-block max-w-[85%]">
+          <div class="bg-indigo-600 text-white px-5 py-3 rounded-2xl rounded-br-none shadow-md">
+            ${question}
+          </div>
+          <div class="text-xs text-gray-500 mt-1 mr-2 text-right">user</div>
+        </div>
+      `;
+      chatBox.appendChild(userMsg);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      inputEl.value = '';
+      inputEl.style.height = 'auto'; // 重置输入框高度
+
+      // 等待回复...
+      const waiting = document.createElement('div');
+      waiting.className = 'text-left';
+      waiting.innerHTML = `
+        <div class="inline-block max-w-[85%]">
+          <div class="bg-white/90 px-5 py-3 rounded-2xl rounded-tl-none shadow-sm border border-gray-100 backdrop-blur-sm">
+            <div class="typing-indicator flex items-center">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+          </div>
+        </div>
+      `;
+      chatBox.appendChild(waiting);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      try {
+        const res = await fetch('http://localhost:5000/process', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question, mode })
+        });
+        const data = await res.json();
+        const answer = data.result || data.sql || data.error || 'no data returned';
+
+        // 替换等待文字为正式回答
+        waiting.innerHTML = `
+          <div class="inline-block max-w-[85%]">
+            <div class="bg-white/90 px-5 py-3 rounded-2xl rounded-tl-none shadow-sm border border-gray-100 whitespace-pre-wrap backdrop-blur-sm">
+              ${answer}
+            </div>
+            <div class="text-xs text-gray-500 mt-1 ml-2">${toggleEl.checked ? 'natural language response' : 'SQL query'}</div>
+          </div>
+        `;
+        chatBox.scrollTop = chatBox.scrollHeight;
+      } catch (err) {
+        waiting.innerHTML = `
+          <div class="inline-block max-w-[85%]">
+            <div class="bg-red-50/90 text-red-600 px-5 py-3 rounded-2xl rounded-tl-none shadow-sm border border-red-100 backdrop-blur-sm">
+              error：${err.message}
+            </div>
+            <div class="text-xs text-gray-500 mt-1 ml-2">system error</div>
+          </div>
+        `;
+      }
+    }
+  </script>
+</body>
+</html>

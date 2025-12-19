@@ -1,0 +1,4 @@
+Flask
+Flask-Cors
+openai
+mysql-connector-python
